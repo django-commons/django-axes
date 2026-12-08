@@ -1,6 +1,6 @@
 -e .
 black==26.10.1
-coverage==7.17.5
+coverage==7.18.0
 django-ipware==9.0.1
 mypy==2.4.1; implementation_name != "pypy"
 prospector==1.20.1
