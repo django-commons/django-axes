@@ -6,9 +6,9 @@ django-axes
    :target: https://github.com/django-commons/
    :alt: Django Commons
 
-.. image:: https://img.shields.io/github/stars/django-commons/django-axes.svg?label=Stars&style=socialcA
+.. image:: https://img.shields.io/github/stars/django-commons/django-axes.svg?label=Stars&style=social
    :target: https://github.com/django-commons/django-axes
-   :alt: GitHub
+   :alt: GitHub stars
 
 .. image:: https://img.shields.io/pypi/v/django-axes.svg
    :target: https://pypi.org/project/django-axes/
@@ -18,7 +18,7 @@ django-axes
    :target: https://pypi.org/project/django-axes/
    :alt: Supported Python versions
 
-.. image:: https://img.shields.io/pypi/djversions/django-axes.svg
+.. image:: https://img.shields.io/pypi/frameworkversions/django/django-axes.svg
    :target: https://pypi.org/project/django-axes/
    :alt: Supported Django versions
 
@@ -26,10 +26,9 @@ django-axes
    :target: https://django-axes.readthedocs.io/
    :alt: Documentation
 
-.. image:: https://github.com/django-commons/django-axes/workflows/Test/badge.svg
-   :target: https://github.com/django-commons/django-axes/actions
-   :alt: GitHub Actions
-
+.. image:: https://github.com/django-commons/django-axes/actions/workflows/test.yml/badge.svg
+   :target: https://github.com/django-commons/django-axes/actions/workflows/test.yml
+   :alt: Test
 
 Axes is a Django plugin for keeping track of suspicious
 login attempts for your Django based website
