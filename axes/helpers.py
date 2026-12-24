@@ -85,7 +85,7 @@ def get_cache_timeout(request: Optional[HttpRequest] = None) -> Optional[int]:
     for use with the Django cache backends.
     """
 
-    cool_off = get_cool_off(request)
+    cool_off = get_attempt_lifetime(request)
     if cool_off is None:
         return None
     return int(cool_off.total_seconds())
@@ -177,12 +177,27 @@ def resolve_tier_from_request(
     return get_lockout_tier(failures)
 
 
+def get_attempt_lifetime(
+    request: Optional[HttpRequest] = None,
+) -> Optional[timedelta]:
+    """
+    Return how long a failed attempt has to be stored, or None to store it forever.
+
+    With ``AXES_LOCKOUT_TIERS`` this is the longest tier cool off, because the
+    attempts have to outlive the shorter tiers for the count to reach the later ones.
+    """
+
+    if settings.AXES_LOCKOUT_TIERS:
+        return max(tier.cooloff for tier in settings.AXES_LOCKOUT_TIERS)
+    return get_cool_off(request)
+
+
 def get_attempt_expiration(request: Optional[HttpRequest] = None) -> datetime:
     """
     Get threshold for fetching access attempts from the database.
     """
 
-    cool_off = get_cool_off(request)
+    cool_off = get_attempt_lifetime(request)
     if cool_off is None:
         raise TypeError(
             "Cool off threshold can not be calculated with settings.AXES_COOLOFF_TIME set to None"

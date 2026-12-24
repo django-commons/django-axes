@@ -2,6 +2,15 @@
 Changes
 =======
 
+Unreleased
+----------
+
+- Apply the ``AXES_LOCKOUT_TIERS`` cool-off times in the database and cache
+  handlers. Failed logins raised a ``TypeError`` and were not recorded when
+  ``AXES_USE_ATTEMPT_EXPIRATION`` was enabled, and lockouts never expired
+  when it was disabled (#1564).
+  [danialhida]
+
 9.1.1 (2026-12-20)
 ------------------
 

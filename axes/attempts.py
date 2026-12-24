@@ -5,7 +5,7 @@ from typing import Optional
 from django.http import HttpRequest
 from django.utils.timezone import now
 
-from axes.helpers import get_cool_off
+from axes.helpers import get_attempt_lifetime
 
 log = getLogger(__name__)
 
@@ -15,7 +15,7 @@ def get_cool_off_threshold(request: Optional[HttpRequest] = None) -> datetime:
     Get threshold for fetching access attempts from the database.
     """
 
-    cool_off = get_cool_off(request)
+    cool_off = get_attempt_lifetime(request)
     if cool_off is None:
         raise TypeError(
             "Cool off threshold can not be calculated with "
