@@ -99,6 +99,11 @@ The following ``settings.py`` options are available for customizing Axes behavio
    (`RFC 7231 <https://datatracker.ietf.org/doc/html/rfc7231#section-7.1.3>`_) to
    lockout responses with the cool-off duration in seconds.
 
+.. note::
+   With ``AXES_LOCKOUT_TIERS``, the failure count is kept until the longest tier
+   cool-off has passed. After a shorter lockout ends, the next failed login locks
+   the user out again and counts towards the next tier.
+
 **Common configurations**
 
 .. code-block:: python
