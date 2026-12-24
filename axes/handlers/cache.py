@@ -12,6 +12,7 @@ from axes.helpers import (
     get_credentials,
     get_failure_limit,
     get_lockout_parameters,
+    get_lockout_tier,
 )
 from axes.models import AccessAttempt
 from axes.signals import user_locked_out
@@ -51,6 +52,7 @@ class AxesCacheHandler(AbstractAxesHandler, AxesBaseHandler):
         )
 
         for cache_key in cache_keys:
+            self.cache.delete(self.get_tier_key(cache_key))
             deleted = self.cache.delete(cache_key)
             count += int(deleted) if deleted is not None else 1
 
@@ -61,9 +63,29 @@ class AxesCacheHandler(AbstractAxesHandler, AxesBaseHandler):
     def get_failures(self, request, credentials: Optional[dict] = None) -> int:
         cache_keys = get_client_cache_keys(request, credentials)
         failure_count = max(
-            self.cache.get(cache_key, default=0) for cache_key in cache_keys
+            self.get_active_failures(cache_key) for cache_key in cache_keys
         )
         return failure_count
+
+    @staticmethod
+    def get_tier_key(cache_key: str) -> str:
+        """
+        Return the key that exists for as long as the lockout tier of ``cache_key`` lasts.
+        """
+
+        return f"{cache_key}-tier"
+
+    def get_active_failures(self, cache_key: str) -> int:
+        """
+        Return the failure count, or 0 if the lockout tier it has reached is over.
+        """
+
+        failures = self.cache.get(cache_key, default=0)
+        if get_lockout_tier(failures) and not self.cache.get(
+            self.get_tier_key(cache_key)
+        ):
+            return 0
+        return failures
 
     def user_login_failed(self, sender, credentials: dict, request=None, **kwargs):
         """
@@ -116,6 +138,13 @@ class AxesCacheHandler(AbstractAxesHandler, AxesBaseHandler):
         cache_timeout = get_cache_timeout(request)
         failures = []
         for cache_key in cache_keys:
+            if settings.AXES_LOCKOUT_TIERS:
+                # Set this before the count goes up, so that a parallel request
+                # can not see the new count without an active tier.
+                self.cache.set(
+                    key=self.get_tier_key(cache_key), value=True, timeout=cache_timeout
+                )
+
             added = self.cache.add(key=cache_key, value=1, timeout=cache_timeout)
             if added:
                 failures.append(1)
@@ -131,6 +160,14 @@ class AxesCacheHandler(AbstractAxesHandler, AxesBaseHandler):
                     failures.append(1)
                 else:
                     self.cache.touch(key=cache_key, timeout=cache_timeout)
+
+            tier = get_lockout_tier(failures[-1])
+            if tier is not None:
+                self.cache.set(
+                    key=self.get_tier_key(cache_key),
+                    value=True,
+                    timeout=int(tier.cooloff.total_seconds()),
+                )
 
         failures_since_start = max(failures)
         request.axes_failures_since_start = failures_since_start
@@ -187,6 +224,7 @@ class AxesCacheHandler(AbstractAxesHandler, AxesBaseHandler):
             for cache_key in cache_keys:
                 failures_since_start = self.cache.get(cache_key, default=0)
                 self.cache.delete(cache_key)
+                self.cache.delete(self.get_tier_key(cache_key))
                 log.info(
                     "AXES: Deleted %d failed login attempts by %s from cache.",
                     failures_since_start,

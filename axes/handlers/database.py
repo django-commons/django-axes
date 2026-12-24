@@ -3,7 +3,7 @@ from logging import getLogger
 from typing import List, Optional
 
 from django.db import router, transaction
-from django.db.models import F, Q, QuerySet, Sum, Value
+from django.db.models import F, Max, Q, QuerySet, Sum, Value
 from django.db.models.functions import Concat
 from django.http import HttpRequest
 from django.http.multipartparser import MultiPartParserError
@@ -20,6 +20,7 @@ from axes.helpers import (
     get_credentials,
     get_failure_limit,
     get_lockout_parameters,
+    get_lockout_tier,
     get_query_str,
     get_attempt_expiration,
 )
@@ -387,7 +388,7 @@ class AxesDatabaseHandler(AbstractAxesHandler, AxesBaseHandler):
 
         attempts_list = self.filter_user_attempts(request, credentials)
 
-        if settings.AXES_COOLOFF_TIME is None:
+        if settings.AXES_COOLOFF_TIME is None and not settings.AXES_LOCKOUT_TIERS:
             log.debug(
                 "AXES: Getting all access attempts from database because no AXES_COOLOFF_TIME is configured"
             )
@@ -395,9 +396,36 @@ class AxesDatabaseHandler(AbstractAxesHandler, AxesBaseHandler):
 
         threshold = get_cool_off_threshold(request)
         log.debug("AXES: Getting access attempts that are newer than %s", threshold)
-        return [
+        attempts_list = [
             attempts.filter(attempt_time__gte=threshold) for attempts in attempts_list
         ]
+
+        if settings.AXES_LOCKOUT_TIERS:
+            return [
+                (
+                    attempts.none()
+                    if self.is_tier_cooled_off(request, attempts)
+                    else attempts
+                )
+                for attempts in attempts_list
+            ]
+        return attempts_list
+
+    def is_tier_cooled_off(self, request: HttpRequest, attempts: QuerySet) -> bool:
+        """
+        Check if the lockout tier that the attempts have reached is over.
+
+        The attempts stay in the database, so the next failure continues
+        from the same count and can reach the next tier.
+        """
+
+        totals = attempts.aggregate(
+            failures=Sum("failures_since_start"), latest=Max("attempt_time")
+        )
+        tier = get_lockout_tier(totals["failures"] or 0)
+        if tier is None:
+            return False
+        return totals["latest"] + tier.cooloff < request.axes_attempt_time
 
     def clean_expired_user_attempts(
         self,
@@ -408,7 +436,7 @@ class AxesDatabaseHandler(AbstractAxesHandler, AxesBaseHandler):
         Clean expired user attempts from the database.
         """
 
-        if settings.AXES_COOLOFF_TIME is None:
+        if settings.AXES_COOLOFF_TIME is None and not settings.AXES_LOCKOUT_TIERS:
             log.debug(
                 "AXES: Skipping clean for expired access attempts because no AXES_COOLOFF_TIME is configured"
             )
