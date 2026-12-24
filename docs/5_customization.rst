@@ -122,6 +122,8 @@ them as per the example.
     ]
 
 
+.. _customizing-username-lookups:
+
 Customizing username lookups
 ----------------------------
 
@@ -154,6 +156,56 @@ into ``my_namespace-username``:
    authenticate. If you want to re-use the same function for consistency, that's
    fine, but Axes does not inject these changes into the authentication flow
    for you.
+
+Username equivalence and lockouts
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+When ``username`` is a lockout parameter, every spelling accepted for the
+same account must produce the same Axes username. By default, Axes uses the
+submitted value without changing its case. The cache handler compares these
+values exactly; the database handler uses the collation of
+``AccessAttempt.username``, which can differ from the user model's collation.
+
+For example, a case-insensitive user lookup can accept both ``alice`` and
+``ALICE`` for one account while the cache handler tracks them separately.
+Configure ``AXES_USERNAME_CALLABLE`` to match your authentication backend's
+username equivalence. Do not lowercase all usernames if your authentication
+backend treats differently cased names as distinct accounts.
+
+For Django's ``ModelBackend``, the following callable uses the same manager
+lookup as authentication and returns the username stored on the user. This
+preserves distinct accounts on a case-sensitive database and combines spellings
+that the manager resolves to one account. It adds a user lookup each time Axes
+resolves a username.
+
+``example/utils.py``::
+
+    from django.contrib.auth import get_user_model
+
+    from axes.helpers import get_username_from_data
+
+    def get_model_backend_username(request, credentials):
+        data = credentials or getattr(request, "data", request.POST)
+        username = get_username_from_data(data)
+        if username is None:
+            return None
+        User = get_user_model()
+        try:
+            return User._default_manager.get_by_natural_key(username).get_username()
+        except User.DoesNotExist:
+            return username
+
+``settings.py``::
+
+    AXES_USERNAME_CALLABLE = "example.utils.get_model_backend_username"
+
+For other authentication backends, use a callable that matches their lookup
+rules, including any aliases or namespaces. The example does not make a
+case-sensitive authentication backend case-insensitive. Check all accepted
+spellings through your login view: after one spelling reaches the failure
+limit, the others must also be blocked, while a distinct account can still log
+in. When changing the callable, account for existing lockout records or cache
+entries that use the previous username values.
 
 Customizing lockout responses
 -----------------------------

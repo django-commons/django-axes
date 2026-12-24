@@ -2,6 +2,12 @@
 Changes
 =======
 
+Unreleased
+----------
+
+- Document username equivalence for lockouts and a ``ModelBackend`` username
+  callable that follows the user manager's lookup rules.
+
 9.1.1 (2026-12-20)
 ------------------
 

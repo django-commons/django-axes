@@ -191,6 +191,9 @@ with the ``AXES_HANDLER`` setting in project configuration:
   and is meant to be used on e.g. local development setups
   and testing deployments where login monitoring is not wanted.
 
+When tracking usernames, see :ref:`customizing-username-lookups` to make Axes
+use the same username equivalence as your authentication backend.
+
 To switch to cache based attempt tracking you can do the following::
 
     AXES_HANDLER = 'axes.handlers.cache.AxesCacheHandler'
