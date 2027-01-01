@@ -204,6 +204,9 @@ Axes has the following warnings codes built in:
 - ``axes.W002`` for invalid ``MIDDLEWARE`` configuration.
 - ``axes.W003`` for invalid ``AUTHENTICATION_BACKENDS`` configuration.
 - ``axes.W004`` for deprecated use of ``AXES_*`` setting flags.
+- ``axes.W009`` for unknown ``AXES_*`` settings. Projects that use custom
+  ``AXES_*`` names for their own handlers can silence this check with
+  ``SILENCED_SYSTEM_CHECKS = ['axes.W009']``.
 
 
 .. note::
