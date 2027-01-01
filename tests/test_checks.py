@@ -114,6 +114,49 @@ class DeprecatedSettingsTestCase(AxesTestCase):
         self.assertEqual(warnings, [self.disable_success_access_log_warning])
 
 
+class UnknownSettingsTestCase(AxesTestCase):
+    @override_settings(AXES_FAILURE_LIMT=5)
+    def test_unknown_setting_warns_with_closest_known_name(self):
+        warnings = run_checks()
+
+        self.assertIn(
+            Warning(
+                msg="Unknown setting AXES_FAILURE_LIMT.",
+                hint="Did you mean AXES_FAILURE_LIMIT?",
+                id="axes.W009",
+            ),
+            warnings,
+        )
+
+    @override_settings(AXES_CUSTOM_HANDLER_SETTING=True)
+    def test_unknown_custom_setting_warns_without_a_false_hint(self):
+        warnings = run_checks()
+
+        self.assertIn(
+            Warning(
+                msg="Unknown setting AXES_CUSTOM_HANDLER_SETTING.",
+                hint=None,
+                id="axes.W009",
+            ),
+            warnings,
+        )
+
+    @override_settings(AXES_DISABLE_SUCCESS_ACCESS_LOG=True)
+    def test_deprecated_setting_is_not_reported_as_unknown(self):
+        warnings = run_checks()
+
+        self.assertEqual(
+            [warning.id for warning in warnings],
+            ["axes.W004"],
+        )
+
+    @override_settings(AXES_FAILURE_LIMIT=5)
+    def test_known_setting_does_not_warn(self):
+        warnings = run_checks()
+
+        self.assertEqual(warnings, [])
+
+
 class ConfCheckTestCase(AxesTestCase):
     @override_settings(AXES_USERNAME_CALLABLE="module.not_defined")
     def test_invalid_import_path(self):

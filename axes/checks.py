@@ -1,3 +1,5 @@
+from difflib import get_close_matches
+
 from django.core.checks import (  # pylint: disable=redefined-builtin
     Tags,
     Warning,
@@ -56,6 +58,67 @@ class Codes:
     LOCKOUT_PARAMETERS_INVALID = "axes.W006"
     LOCKOUT_TIERS_CONFLICT = "axes.W007"
     LOCKOUT_TIERS_INVALID = "axes.W008"
+    SETTING_UNKNOWN = "axes.W009"
+
+
+CURRENT_AXES_SETTINGS = frozenset(
+    {
+        "AXES_ACCESS_FAILURE_LOG_PER_USER_LIMIT",
+        "AXES_ALLOWED_CORS_ORIGINS",
+        "AXES_CACHE",
+        "AXES_CLIENT_IP_CALLABLE",
+        "AXES_CLIENT_STR_CALLABLE",
+        "AXES_COOLOFF_MESSAGE",
+        "AXES_COOLOFF_TIME",
+        "AXES_DISABLE_ACCESS_LOG",
+        "AXES_ENABLED",
+        "AXES_ENABLE_ACCESS_FAILURE_LOG",
+        "AXES_ENABLE_ADMIN",
+        "AXES_ENABLE_RETRY_AFTER_HEADER",
+        "AXES_FAILURE_LIMIT",
+        "AXES_HANDLER",
+        "AXES_HTTP_RESPONSE_CODE",
+        "AXES_IPWARE_META_PRECEDENCE_ORDER",
+        "AXES_IPWARE_PROXY_COUNT",
+        "AXES_IPWARE_PROXY_ORDER",
+        "AXES_IPWARE_PROXY_TRUSTED_IPS",
+        "AXES_IP_BLACKLIST",
+        "AXES_IP_WHITELIST",
+        "AXES_LOCKOUT_CALLABLE",
+        "AXES_LOCKOUT_PARAMETERS",
+        "AXES_LOCKOUT_TEMPLATE",
+        "AXES_LOCKOUT_TIERS",
+        "AXES_LOCKOUT_URL",
+        "AXES_LOCK_OUT_AT_FAILURE",
+        "AXES_NEVER_LOCKOUT_GET",
+        "AXES_NEVER_LOCKOUT_WHITELIST",
+        "AXES_ONLY_ADMIN_SITE",
+        "AXES_ONLY_WHITELIST",
+        "AXES_PASSWORD_FORM_FIELD",
+        "AXES_PERMALOCK_MESSAGE",
+        "AXES_RESET_COOL_OFF_ON_FAILURE_DURING_LOCKOUT",
+        "AXES_RESET_ON_SUCCESS",
+        "AXES_SENSITIVE_PARAMETERS",
+        "AXES_USERNAME_CALLABLE",
+        "AXES_USERNAME_FORM_FIELD",
+        "AXES_USE_ATTEMPT_EXPIRATION",
+        "AXES_VERBOSE",
+        "AXES_WHITELIST_CALLABLE",
+    }
+)
+
+DEPRECATED_AXES_SETTINGS = (
+    "AXES_DISABLE_SUCCESS_ACCESS_LOG",
+    "AXES_LOGGER",
+    "AXES_PROXY_ORDER",
+    "AXES_PROXY_COUNT",
+    "AXES_PROXY_TRUSTED_IPS",
+    "AXES_META_PRECEDENCE_ORDER",
+    "AXES_ONLY_USER_FAILURES",
+    "AXES_LOCK_OUT_BY_USER_OR_IP",
+    "AXES_LOCK_OUT_BY_COMBINATION_USER_AND_IP",
+    "AXES_USE_USER_AGENT",
+)
 
 
 @register(Tags.security, Tags.caches, Tags.compatibility)
@@ -140,25 +203,7 @@ def axes_backend_check(app_configs, **kwargs):  # pylint: disable=unused-argumen
 def axes_deprecation_check(app_configs, **kwargs):  # pylint: disable=unused-argument
     warnings = []
 
-    deprecated_settings = [
-        "AXES_DISABLE_SUCCESS_ACCESS_LOG",
-        "AXES_LOGGER",
-        # AXES_PROXY_ and AXES_META_ parameters were updated to more explicit
-        # AXES_IPWARE_PROXY_ and AXES_IPWARE_META_ prefixes in version 6.x
-        "AXES_PROXY_ORDER",
-        "AXES_PROXY_COUNT",
-        "AXES_PROXY_TRUSTED_IPS",
-        "AXES_META_PRECEDENCE_ORDER",
-        # AXES_ONLY_USER_FAILURES, AXES_USE_USER_AGENT and
-        # AXES_LOCK_OUT parameters were replaced with AXES_LOCKOUT_PARAMETERS
-        # in version 6.x
-        "AXES_ONLY_USER_FAILURES",
-        "AXES_LOCK_OUT_BY_USER_OR_IP",
-        "AXES_LOCK_OUT_BY_COMBINATION_USER_AND_IP",
-        "AXES_USE_USER_AGENT",
-    ]
-
-    for deprecated_setting in deprecated_settings:
+    for deprecated_setting in DEPRECATED_AXES_SETTINGS:
         try:
             getattr(settings, deprecated_setting)
             warnings.append(
@@ -172,6 +217,33 @@ def axes_deprecation_check(app_configs, **kwargs):  # pylint: disable=unused-arg
             )
         except AttributeError:
             pass
+
+    return warnings
+
+
+@register(Tags.compatibility)
+def axes_unknown_setting_check(
+    app_configs, **kwargs
+):  # pylint: disable=unused-argument
+    warnings = []
+    known_settings = CURRENT_AXES_SETTINGS | frozenset(DEPRECATED_AXES_SETTINGS)
+
+    for setting_name in sorted(
+        name
+        for name in dir(settings)
+        if name.startswith("AXES_") and name not in known_settings
+    ):
+        suggestion = get_close_matches(
+            setting_name, sorted(known_settings), n=1, cutoff=0.75
+        )
+        hint = f"Did you mean {suggestion[0]}?" if suggestion else None
+        warnings.append(
+            Warning(
+                msg=f"Unknown setting {setting_name}.",
+                hint=hint,
+                id=Codes.SETTING_UNKNOWN,
+            )
+        )
 
     return warnings
 
